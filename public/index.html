@@ -23,7 +23,7 @@
       </div>
 
       <div class="row g-3 mb-4">
-        <div class="col-sm-6">
+        <div class="col-12">
           <label for="format" class="form-label">Format</label>
           <select id="format" class="form-select">
             <option value="svg" selected>SVG</option>
@@ -31,13 +31,6 @@
             <option value="jpg">JPG</option>
             <option value="gif">GIF</option>
           </select>
-        </div>
-        <div class="col-sm-6">
-          <label for="logo" class="form-label">Logo</label>
-          <div class="input-group">
-            <span class="input-group-text p-1 bg-white"><img id="logo-thumb" alt="" width="28" height="28" style="object-fit:contain"></span>
-            <select id="logo" class="form-select"><option value="none">None</option></select>
-          </div>
         </div>
         <div class="col-6">
           <label for="fg" class="form-label">Foreground</label>
@@ -56,13 +49,12 @@
         <div class="col-sm-6">
           <label for="ec" class="form-label">Error correction</label>
           <select id="ec" class="form-select" aria-describedby="ec-help">
-            <option value="auto" selected>Auto (recommended)</option>
             <option value="L">Low – 7% recoverable</option>
-            <option value="M">Medium – 15% recoverable</option>
+            <option value="M" selected>Medium – 15% recoverable (recommended)</option>
             <option value="Q">Quartile – 25% recoverable</option>
             <option value="H">High – 30% recoverable</option>
           </select>
-          <div id="ec-help" class="form-text">Higher = survives damage and logos better, but makes a denser code.</div>
+          <div id="ec-help" class="form-text">Higher survives damage or a logo added later, but makes a denser code.</div>
         </div>
         <div class="col-sm-6">
           <label for="size" class="form-label">Image size</label>
@@ -115,34 +107,10 @@
       });
     }
 
-    // Logo list (built from the images folder at deploy time); first one is the default, "None" last
-    const thumb = () => {
-      const v = $('logo').value;
-      $('logo-thumb').style.visibility = v === 'none' ? 'hidden' : 'visible';
-      if (v !== 'none') $('logo-thumb').src = '/images/' + encodeURIComponent(v);
-    };
-    $('logo').addEventListener('change', () => { thumb(); syncEc(); });
-
-    // With a logo, Low and Medium aren't safe (the server raises them to Quartile), so disable them
-    function syncEc() {
-      const logo = $('logo').value !== 'none';
-      for (const o of $('ec').options) if (o.value === 'L' || o.value === 'M') o.disabled = logo;
-      if (logo && ($('ec').value === 'L' || $('ec').value === 'M')) $('ec').value = 'Q';
-    }
     // Size only matters for raster formats
     const syncSize = () => ($('size').disabled = $('format').value === 'svg');
     $('format').addEventListener('change', syncSize);
     syncSize();
-    fetch('/_logos/index.json')
-      .then((r) => (r.ok ? r.json() : []))
-      .catch(() => [])
-      .then((list) => {
-        const sel = $('logo');
-        for (const { file } of list.reverse()) sel.prepend(new Option(file.replace(/\.[^.]+$/, ''), file));
-        sel.selectedIndex = 0;
-        thumb();
-        syncEc();
-      });
 
     $('qr-form').addEventListener('submit', (e) => {
       e.preventDefault();
@@ -152,7 +120,7 @@
 
       const fmt = $('format').value;
       const size = fmt === 'svg' || $('size').value === '10' ? '' : `?size=${$('size').value}`;
-      const path = `/${b64url(content)}/${fmt}/${$('fg').value.slice(1)}/${$('bg').value.slice(1)}/${encodeURIComponent($('logo').value)}/${$('ec').value}${size}`;
+      const path = `/${b64url(content)}/${fmt}/${$('fg').value.slice(1)}/${$('bg').value.slice(1)}/${$('ec').value}${size}`;
       const full = location.origin + path;
 
       $('preview').src = path;

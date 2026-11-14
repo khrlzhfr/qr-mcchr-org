@@ -1,5 +1,5 @@
 {
   "version": 1,
   "include": ["/*"],
-  "exclude": ["/", "/index.html", "/favicon.ico", "/images/*", "/_logos/*"]
+  "exclude": ["/", "/index.html", "/favicon.ico"]
 }

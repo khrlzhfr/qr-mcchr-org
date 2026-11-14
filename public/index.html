@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QR code generator</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css"
+        integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous">
+  <style>
+    .form-control-color { width: 3.5rem; }
+    #preview { max-width: 100%; width: 320px; image-rendering: pixelated; }
+  </style>
+</head>
+<body class="bg-body-tertiary">
+  <main class="container py-5" style="max-width: 720px;">
+    <h1 class="h3 mb-4">QR code generator</h1>
+
+    <form id="qr-form" class="card card-body shadow-sm mb-4" novalidate>
+      <div class="mb-3">
+        <label for="content" class="form-label">Content</label>
+        <textarea id="content" class="form-control" rows="3" required placeholder="https://example.org"></textarea>
+        <div class="invalid-feedback">Enter some content.</div>
+      </div>
+
+      <div class="row g-3 mb-4">
+        <div class="col-sm-4">
+          <label for="format" class="form-label">Format</label>
+          <select id="format" class="form-select">
+            <option value="svg" selected>SVG</option>
+            <option value="png">PNG</option>
+            <option value="jpg">JPG</option>
+            <option value="gif">GIF</option>
+          </select>
+        </div>
+        <div class="col-6 col-sm-4">
+          <label for="fg" class="form-label">Foreground</label>
+          <div class="input-group">
+            <input type="color" id="fg" class="form-control form-control-color" value="#000000" title="Foreground colour">
+            <input type="text" id="fg-hex" class="form-control font-monospace" value="000000" maxlength="7" aria-label="Foreground hex">
+          </div>
+        </div>
+        <div class="col-6 col-sm-4">
+          <label for="bg" class="form-label">Background</label>
+          <div class="input-group">
+            <input type="color" id="bg" class="form-control form-control-color" value="#ffffff" title="Background colour">
+            <input type="text" id="bg-hex" class="form-control font-monospace" value="FFFFFF" maxlength="7" aria-label="Background hex">
+          </div>
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-primary">Generate</button>
+    </form>
+
+    <div id="result" class="card card-body shadow-sm text-center d-none">
+      <div class="mb-3"><img id="preview" alt="Generated QR code" class="border rounded"></div>
+      <div class="input-group mb-3">
+        <input id="url" type="text" class="form-control font-monospace small" readonly aria-label="QR code URL">
+        <button id="copy" class="btn btn-outline-secondary" type="button">Copy</button>
+      </div>
+      <div class="d-flex gap-2 justify-content-center">
+        <a id="open" class="btn btn-outline-primary" target="_blank" rel="noopener">Open</a>
+        <a id="download" class="btn btn-success">Download</a>
+      </div>
+    </div>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    // UTF-8 safe base64url
+    const b64url = (s) => {
+      let bin = '';
+      new TextEncoder().encode(s).forEach((b) => (bin += String.fromCharCode(b)));
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    };
+
+    // Keep colour picker and hex field in sync
+    for (const k of ['fg', 'bg']) {
+      const picker = $(k), hex = $(k + '-hex');
+      picker.addEventListener('input', () => { hex.value = picker.value.slice(1).toUpperCase(); hex.classList.remove('is-invalid'); });
+      hex.addEventListener('input', () => {
+        let v = hex.value.replace(/^#/, '');
+        if (/^[0-9a-f]{3}$/i.test(v)) v = v.replace(/./g, '$&$&');
+        const ok = /^[0-9a-f]{6}$/i.test(v);
+        hex.classList.toggle('is-invalid', !ok);
+        if (ok) picker.value = '#' + v.toLowerCase();
+      });
+    }
+
+    $('qr-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const content = $('content').value;
+      $('content').classList.toggle('is-invalid', !content.trim());
+      if (!content.trim() || document.querySelector('.is-invalid')) return;
+
+      const fmt = $('format').value;
+      const path = `/${b64url(content)}/${fmt}/${$('fg').value.slice(1)}/${$('bg').value.slice(1)}`;
+      const full = location.origin + path;
+
+      $('preview').src = path;
+      $('url').value = full;
+      $('open').href = path;
+      $('download').href = path;
+      $('download').download = `qr.${fmt}`;
+      $('result').classList.remove('d-none');
+    });
+
+    $('copy').addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText($('url').value); }
+      catch { $('url').select(); document.execCommand('copy'); }
+      $('copy').textContent = 'Copied';
+      setTimeout(() => ($('copy').textContent = 'Copy'), 1500);
+    });
+  </script>
+</body>
+</html>

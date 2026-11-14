@@ -1,7 +1,18 @@
 {
-  "name": "qr-pages",
+  "name": "qr",
   "private": true,
-  "scripts": { "dev": "wrangler pages dev", "deploy": "wrangler pages deploy" },
-  "dependencies": { "jpeg-js": "^0.4.4", "qrcode-generator": "^2.0.4" },
-  "devDependencies": { "wrangler": "^4" }
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "dev": "node build.mjs && wrangler pages dev",
+    "deploy": "node build.mjs && wrangler pages deploy"
+  },
+  "dependencies": {
+    "jpeg-js": "^0.4.4",
+    "qrcode-generator": "^2.0.4",
+    "sharp": "^0.35.5"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
 }

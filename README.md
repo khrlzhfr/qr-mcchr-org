@@ -1,35 +1,44 @@
-# QR generator for Cloudflare Pages
+# QR code generator (Cloudflare Pages)
 
-URL format:
+## URL format
 
-    https://qr.example.com/<base64url content>/<svg|png|jpg|gif>/<fg hex>/<bg hex>
+    https://qr.example.com/<content>/<format>/<foreground>/<background>/<logo>
 
-Defaults: `svg`, `000000`, `FFFFFF`. Optional `?size=N` = pixels per module for png/jpg/gif (1–50, default 10).
+| Part       | Values                                     | Default                   |
+|------------|--------------------------------------------|---------------------------|
+| content    | base64url-encoded text                     | required                  |
+| format     | svg, png, jpg, gif                         | svg                       |
+| foreground | hex colour, no #                           | 000000                    |
+| background | hex colour, no #                           | FFFFFF                    |
+| logo       | a file name from public/images, or `none`  | first file alphabetically |
 
-Examples (content = `https://engagemedia.org`):
+Optional: `?size=20` = pixels per module (png/jpg/gif only).
+The homepage (`/`) has a form that builds these URLs for you.
 
-    /aHR0cHM6Ly9lbmdhZ2VtZWRpYS5vcmc
-    /aHR0cHM6Ly9lbmdhZ2VtZWRpYS5vcmc/png
-    /aHR0cHM6Ly9lbmdhZ2VtZWRpYS5vcmc/png/1a237e/fff8e1?size=20
+## What's in the repo
 
-Use **base64url** (`-` and `_` instead of `+` and `/`, padding optional). Standard base64 can contain `/`, which breaks the path.
-Encode in a shell: `printf '%s' 'your text' | base64 | tr '+/' '-_' | tr -d '=\n'`
+    .gitignore
+    .node-version            Node version for the Cloudflare build (22)
+    README.md
+    build.mjs                lists the logos for the form (runs during the Cloudflare build)
+    package.json
+    package-lock.json
+    wrangler.toml            Pages settings (output folder, compatibility flags)
+    functions/[[path]].js    makes the QR codes
+    public/_routes.json      tells Pages which paths are plain files vs. QR codes
+    public/index.html        homepage form
+    public/images/           your logos go here
 
-## Logo
-Drop a `logo.png` into `public/` and redeploy. When present, the code switches to error-correction level H (≈30% recoverable),
-clears a centred square ≈22% of the code's width (≈5% of its area) and draws the logo there with padding.
-No `logo.png` → plain code at level M. Transparent PNGs work best; avoid interlaced or 16-bit PNGs (they're skipped for raster output).
+## Cloudflare Pages settings
 
-## Deploy
-Option A — Git: push this folder to GitHub, then Cloudflare dashboard → Workers & Pages → Create → Pages → Connect to Git.
-Build command: `npm install` (or leave empty), output directory: `public`.
+| Setting                | Value           |
+|------------------------|-----------------|
+| Framework preset       | None            |
+| Build command          | `npm run build` |
+| Build output directory | `public`        |
+| Root directory         | (leave empty)   |
 
-Option B — CLI:
-
-    npm install
-    npx wrangler login
-    npx wrangler pages deploy
-
-Then add your custom domain (e.g. qr.example.com) under the Pages project → Custom domains.
-
-Local test: `npx wrangler pages dev` → http://localhost:8788
+## Adding or removing logos
+Add/remove files in `public/images/` (png, jpg, svg, gif, webp), commit, push.
+Pages rebuilds automatically and the dropdown updates.
+The dropdown is alphabetical; prefix names with numbers (`01-...`) to choose the default.

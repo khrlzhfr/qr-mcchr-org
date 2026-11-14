@@ -23,7 +23,7 @@
       </div>
 
       <div class="row g-3 mb-4">
-        <div class="col-sm-4">
+        <div class="col-sm-6">
           <label for="format" class="form-label">Format</label>
           <select id="format" class="form-select">
             <option value="svg" selected>SVG</option>
@@ -32,14 +32,21 @@
             <option value="gif">GIF</option>
           </select>
         </div>
-        <div class="col-6 col-sm-4">
+        <div class="col-sm-6">
+          <label for="logo" class="form-label">Logo</label>
+          <div class="input-group">
+            <span class="input-group-text p-1 bg-white"><img id="logo-thumb" alt="" width="28" height="28" style="object-fit:contain"></span>
+            <select id="logo" class="form-select"><option value="none">None</option></select>
+          </div>
+        </div>
+        <div class="col-6">
           <label for="fg" class="form-label">Foreground</label>
           <div class="input-group">
             <input type="color" id="fg" class="form-control form-control-color" value="#000000" title="Foreground colour">
             <input type="text" id="fg-hex" class="form-control font-monospace" value="000000" maxlength="7" aria-label="Foreground hex">
           </div>
         </div>
-        <div class="col-6 col-sm-4">
+        <div class="col-6">
           <label for="bg" class="form-label">Background</label>
           <div class="input-group">
             <input type="color" id="bg" class="form-control form-control-color" value="#ffffff" title="Background colour">
@@ -87,6 +94,23 @@
       });
     }
 
+    // Logo list (built from the images folder at deploy time); first one is the default, "None" last
+    const thumb = () => {
+      const v = $('logo').value;
+      $('logo-thumb').style.visibility = v === 'none' ? 'hidden' : 'visible';
+      if (v !== 'none') $('logo-thumb').src = '/images/' + encodeURIComponent(v);
+    };
+    $('logo').addEventListener('change', thumb);
+    fetch('/_logos/index.json')
+      .then((r) => (r.ok ? r.json() : []))
+      .catch(() => [])
+      .then((list) => {
+        const sel = $('logo');
+        for (const { file } of list.reverse()) sel.prepend(new Option(file.replace(/\.[^.]+$/, ''), file));
+        sel.selectedIndex = 0;
+        thumb();
+      });
+
     $('qr-form').addEventListener('submit', (e) => {
       e.preventDefault();
       const content = $('content').value;
@@ -94,7 +118,7 @@
       if (!content.trim() || document.querySelector('.is-invalid')) return;
 
       const fmt = $('format').value;
-      const path = `/${b64url(content)}/${fmt}/${$('fg').value.slice(1)}/${$('bg').value.slice(1)}`;
+      const path = `/${b64url(content)}/${fmt}/${$('fg').value.slice(1)}/${$('bg').value.slice(1)}/${encodeURIComponent($('logo').value)}`;
       const full = location.origin + path;
 
       $('preview').src = path;

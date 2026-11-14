@@ -1,5 +1,6 @@
-// QR code generator — Cloudflare Pages Function
-// URL: /<base64url content>/<svg|png|jpg|gif>/<fg hex>/<bg hex>
+// QR code generator — Cloudflare Pages Function (handles every path except those excluded in public/_routes.json)
+// URL: /<base64url content>/<svg|png|jpg|gif>/<fg hex>/<bg hex>/<logo file name | none>
+// Logo defaults to the first file (alphabetically) in /images; "none" gives a plain code.
 // Optional query: ?size=<pixels per module, 1-50, default 10>
 import qrcode from 'qrcode-generator';
 import jpeg from 'jpeg-js';
@@ -9,8 +10,11 @@ const FORMATS = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpe
 const QUIET = 4;          // quiet zone, in modules (QR spec minimum)
 const LOGO_RATIO = 0.22;  // logo box width as a share of the code width (~5% of area; EC level H tolerates ~30%)
 
-export async function onRequestGet(context) {
-  const { request, env } = context;
+export async function onRequestGet({ request, env }) {
+  return handle(request, env);
+}
+
+async function handle(request, env) {
   const url = new URL(request.url);
   const parts = url.pathname.split('/').filter(Boolean);
   if (parts.length === 0) return env.ASSETS.fetch(request); // home page
@@ -28,13 +32,22 @@ export async function onRequestGet(context) {
   if (!fg || !bg) return bad('Colours must be hex, e.g. 000000 or F0F.');
   const scale = clamp(parseInt(url.searchParams.get('size') || '10', 10) || 10, 1, 50);
 
-  // 3. Logo (optional)
-  const logoBytes = await loadLogo(env, url);
+  // 3. Logo: original file for SVG output, normalised PNG (made at build time) for raster output
+  const entry = await pickLogo(env, url, parts[4]);
+  if (entry === undefined) return bad('Unknown logo. Use a file name from /images or "none".');
+  let logoSvg = null, logoImg = null;
+  if (entry) {
+    try {
+      if (fmt === 'svg') logoSvg = { bytes: await fetchBytes(env, url, '/images/' + encodeURIComponent(entry.file)), mime: mimeOf(entry.file) };
+      else logoImg = await decodePng(await fetchBytes(env, url, '/_logos/' + entry.png));
+    } catch { /* fall back to a plain code */ }
+  }
+  const hasLogo = !!(logoSvg || logoImg);
 
   // 4. Build QR matrix (high error correction when a logo covers the centre)
   let qr;
   try {
-    qr = qrcode(0, logoBytes ? 'H' : 'M');
+    qr = qrcode(0, hasLogo ? 'H' : 'M');
     qr.addData(text, 'Byte');
     qr.make();
   } catch { return bad('Content too long for a QR code.'); }
@@ -42,20 +55,17 @@ export async function onRequestGet(context) {
 
   // Logo box in modules, centred, same parity as n so it sits symmetrically
   let box = null;
-  if (logoBytes) {
+  if (hasLogo) {
     let k = Math.round(n * LOGO_RATIO);
     if ((n - k) % 2) k++;
-    const o = (n - k) / 2;
-    box = { o, k };
+    box = { o: (n - k) / 2, k };
   }
 
   let body;
   if (fmt === 'svg') {
-    body = renderSvg(qr, n, fg, bg, box, logoBytes);
+    body = renderSvg(qr, n, fg, bg, box, logoSvg);
   } else {
-    let logo = null;
-    if (logoBytes) { try { logo = await decodePng(logoBytes); } catch { logo = null; } }
-    const img = rasterise(qr, n, scale, fg, bg, logo ? box : null, logo);
+    const img = rasterise(qr, n, scale, fg, bg, box, logoImg);
     if (fmt === 'png') body = await encodePng(img);
     else if (fmt === 'gif') body = encodeGif(img, fg, bg);
     else body = jpeg.encode(img, 92).data;
@@ -90,22 +100,32 @@ function parseHex(h) {
 }
 const hexStr = (c) => c.map((v) => v.toString(16).padStart(2, '0')).join('');
 
-async function loadLogo(env, url) {
+// Returns the logo entry, null for no logo, or undefined if the name is unknown
+async function pickLogo(env, url, name) {
+  let list = [];
   try {
-    const res = await env.ASSETS.fetch(new URL('/logo.png', url.origin));
-    if (!res.ok) return null;
-    const buf = new Uint8Array(await res.arrayBuffer());
-    // Must really be a PNG (Pages may otherwise return an HTML fallback page)
-    const sig = [137, 80, 78, 71, 13, 10, 26, 10];
-    if (buf.length < 8 || sig.some((b, i) => buf[i] !== b)) return null;
-    return buf;
-  } catch { return null; }
+    const res = await env.ASSETS.fetch(new URL('/_logos/index.json', url.origin));
+    if (res.ok && (res.headers.get('content-type') || '').includes('json')) list = await res.json();
+  } catch { list = []; }
+  if (name === undefined || name === '') return list[0] || null;
+  name = decodeURIComponent(name);
+  if (name.toLowerCase() === 'none') return null;
+  return list.find((l) => l.file === name) || list.find((l) => l.file.toLowerCase() === name.toLowerCase());
 }
+
+async function fetchBytes(env, url, p) {
+  const res = await env.ASSETS.fetch(new URL(p, url.origin));
+  if (!res.ok) throw new Error('missing ' + p);
+  return new Uint8Array(await res.arrayBuffer());
+}
+
+const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', avif: 'image/avif' };
+const mimeOf = (f) => MIME[f.split('.').pop().toLowerCase()] || 'application/octet-stream';
 
 const inBox = (box, r, c) => box && r >= box.o && r < box.o + box.k && c >= box.o && c < box.o + box.k;
 
 // ---------- SVG ----------
-function renderSvg(qr, n, fg, bg, box, logoBytes) {
+function renderSvg(qr, n, fg, bg, box, logoSvg) {
   const size = n + QUIET * 2;
   let d = '';
   for (let r = 0; r < n; r++) {
@@ -121,8 +141,8 @@ function renderSvg(qr, n, fg, bg, box, logoBytes) {
   if (box) {
     const pad = 0.6; // breathing room inside the cleared box, in modules
     const x = box.o + QUIET + pad, s = box.k - pad * 2;
-    const b64 = btoa(Array.from(logoBytes, (b) => String.fromCharCode(b)).join(''));
-    logo = `<image x="${x}" y="${x}" width="${s}" height="${s}" preserveAspectRatio="xMidYMid meet" href="data:image/png;base64,${b64}"/>`;
+    const b64 = btoa(Array.from(logoSvg.bytes, (b) => String.fromCharCode(b)).join(''));
+    logo = `<image x="${x}" y="${x}" width="${s}" height="${s}" preserveAspectRatio="xMidYMid meet" href="data:${logoSvg.mime};base64,${b64}"/>`;
   }
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${size} ${size}" width="${size * 10}" height="${size * 10}" shape-rendering="crispEdges">` +
     `<rect width="${size}" height="${size}" fill="#${hexStr(bg)}"/>` +

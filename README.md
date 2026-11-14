@@ -2,7 +2,7 @@
 
 ## URL format
 
-    https://qr.example.com/<content>/<format>/<foreground>/<background>/<logo>
+    https://qr.example.com/<content>/<format>/<foreground>/<background>/<logo>/<error correction>
 
 | Part       | Values                                     | Default                   |
 |------------|--------------------------------------------|---------------------------|
@@ -11,8 +11,12 @@
 | foreground | hex colour, no #                           | 000000                    |
 | background | hex colour, no #                           | FFFFFF                    |
 | logo       | a file name from public/images, or `none`  | first file alphabetically |
+| error correction | auto, L, M, Q, H                     | auto (M; H with a logo)   |
 
-Optional: `?size=20` = pixels per module (png/jpg/gif only).
+Optional: `?size=20` = pixels per module (png/jpg/gif only, 1–50, default 10).
+
+Error correction: L 7%, M 15%, Q 25%, H 30% of the code can be damaged and still scan.
+Higher levels make a denser code. With a logo, L and M are raised to Q automatically.
 The homepage (`/`) has a form that builds these URLs for you.
 
 ## What's in the repo

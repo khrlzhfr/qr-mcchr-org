@@ -1,6 +1,8 @@
 // QR code generator — Cloudflare Pages Function (handles every path except those excluded in public/_routes.json)
 // URL: /<base64url content>/<svg|png|jpg|gif>/<fg hex>/<bg hex>/<logo file name | none>
+//      /<error correction: auto|L|M|Q|H>
 // Logo defaults to the first file (alphabetically) in /images; "none" gives a plain code.
+// Error correction "auto" = M without a logo, H with a logo. With a logo, L and M are raised to Q.
 // Optional query: ?size=<pixels per module, 1-50, default 10>
 import qrcode from 'qrcode-generator';
 import jpeg from 'jpeg-js';
@@ -30,6 +32,8 @@ async function handle(request, env) {
   const fg = parseHex(parts[2] || '000000');
   const bg = parseHex(parts[3] || 'FFFFFF');
   if (!fg || !bg) return bad('Colours must be hex, e.g. 000000 or F0F.');
+  const ec = (parts[5] || 'auto').toUpperCase();
+  if (!['AUTO', 'L', 'M', 'Q', 'H'].includes(ec)) return bad('Error correction must be auto, L, M, Q or H.');
   const scale = clamp(parseInt(url.searchParams.get('size') || '10', 10) || 10, 1, 50);
 
   // 3. Logo: original file for SVG output, normalised PNG (made at build time) for raster output
@@ -47,7 +51,9 @@ async function handle(request, env) {
   // 4. Build QR matrix (high error correction when a logo covers the centre)
   let qr;
   try {
-    qr = qrcode(0, hasLogo ? 'H' : 'M');
+    // A logo hides ~5% of the code, so at least Q (25% recoverable) is enforced when one is shown
+    const level = ec === 'AUTO' ? (hasLogo ? 'H' : 'M') : hasLogo && (ec === 'L' || ec === 'M') ? 'Q' : ec;
+    qr = qrcode(0, level);
     qr.addData(text, 'Byte');
     qr.make();
   } catch { return bad('Content too long for a QR code.'); }

@@ -53,6 +53,27 @@
             <input type="text" id="bg-hex" class="form-control font-monospace" value="FFFFFF" maxlength="7" aria-label="Background hex">
           </div>
         </div>
+        <div class="col-sm-6">
+          <label for="ec" class="form-label">Error correction</label>
+          <select id="ec" class="form-select" aria-describedby="ec-help">
+            <option value="auto" selected>Auto (recommended)</option>
+            <option value="L">Low – 7% recoverable</option>
+            <option value="M">Medium – 15% recoverable</option>
+            <option value="Q">Quartile – 25% recoverable</option>
+            <option value="H">High – 30% recoverable</option>
+          </select>
+          <div id="ec-help" class="form-text">Higher = survives damage and logos better, but makes a denser code.</div>
+        </div>
+        <div class="col-sm-6">
+          <label for="size" class="form-label">Image size</label>
+          <select id="size" class="form-select" aria-describedby="size-help">
+            <option value="5">Small (5 px per square)</option>
+            <option value="10" selected>Medium (10 px per square)</option>
+            <option value="20">Large (20 px per square)</option>
+            <option value="40">Print (40 px per square)</option>
+          </select>
+          <div id="size-help" class="form-text">PNG, JPG and GIF only. SVG scales to any size.</div>
+        </div>
       </div>
 
       <button type="submit" class="btn btn-primary">Generate</button>
@@ -100,7 +121,18 @@
       $('logo-thumb').style.visibility = v === 'none' ? 'hidden' : 'visible';
       if (v !== 'none') $('logo-thumb').src = '/images/' + encodeURIComponent(v);
     };
-    $('logo').addEventListener('change', thumb);
+    $('logo').addEventListener('change', () => { thumb(); syncEc(); });
+
+    // With a logo, Low and Medium aren't safe (the server raises them to Quartile), so disable them
+    function syncEc() {
+      const logo = $('logo').value !== 'none';
+      for (const o of $('ec').options) if (o.value === 'L' || o.value === 'M') o.disabled = logo;
+      if (logo && ($('ec').value === 'L' || $('ec').value === 'M')) $('ec').value = 'Q';
+    }
+    // Size only matters for raster formats
+    const syncSize = () => ($('size').disabled = $('format').value === 'svg');
+    $('format').addEventListener('change', syncSize);
+    syncSize();
     fetch('/_logos/index.json')
       .then((r) => (r.ok ? r.json() : []))
       .catch(() => [])
@@ -109,6 +141,7 @@
         for (const { file } of list.reverse()) sel.prepend(new Option(file.replace(/\.[^.]+$/, ''), file));
         sel.selectedIndex = 0;
         thumb();
+        syncEc();
       });
 
     $('qr-form').addEventListener('submit', (e) => {
@@ -118,7 +151,8 @@
       if (!content.trim() || document.querySelector('.is-invalid')) return;
 
       const fmt = $('format').value;
-      const path = `/${b64url(content)}/${fmt}/${$('fg').value.slice(1)}/${$('bg').value.slice(1)}/${encodeURIComponent($('logo').value)}`;
+      const size = fmt === 'svg' || $('size').value === '10' ? '' : `?size=${$('size').value}`;
+      const path = `/${b64url(content)}/${fmt}/${$('fg').value.slice(1)}/${$('bg').value.slice(1)}/${encodeURIComponent($('logo').value)}/${$('ec').value}${size}`;
       const full = location.origin + path;
 
       $('preview').src = path;

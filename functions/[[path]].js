@@ -42,11 +42,16 @@ async function handle(request, env) {
   let logoSvg = null, logoImg = null;
   if (entry) {
     try {
-      if (fmt === 'svg') logoSvg = { bytes: await fetchBytes(env, url, '/images/' + encodeURIComponent(entry.file)), mime: mimeOf(entry.file) };
-      else logoImg = await decodePng(await fetchBytes(env, url, '/_logos/' + entry.png));
+      // Decoded PNG is always loaded: it's drawn in raster output and gives the logo's shape for the cut-out
+      const pngBytes = await fetchBytes(env, url, '/_logos/' + entry.png);
+      logoImg = await decodePng(pngBytes);
+      // SVG output: embed vector logos as-is; other logos use the cleaned-up PNG (background removed)
+      if (fmt === 'svg') logoSvg = /\.svg$/i.test(entry.file)
+        ? { bytes: await fetchBytes(env, url, '/images/' + encodeURIComponent(entry.file)), mime: 'image/svg+xml' }
+        : { bytes: pngBytes, mime: 'image/png' };
     } catch { /* fall back to a plain code */ }
   }
-  const hasLogo = !!(logoSvg || logoImg);
+  const hasLogo = fmt === 'svg' ? !!(logoSvg && logoImg) : !!logoImg;
 
   // 4. Build QR matrix (high error correction when a logo covers the centre)
   let qr;
@@ -59,7 +64,8 @@ async function handle(request, env) {
   } catch { return bad('Content too long for a QR code.'); }
   const n = qr.getModuleCount();
 
-  // Logo box in modules, centred, same parity as n so it sits symmetrically
+  // Logo box in modules, centred. Nothing is cleared: the logo is simply pasted on top,
+  // so the code shows through any transparent parts of the image.
   let box = null;
   if (hasLogo) {
     let k = Math.round(n * LOGO_RATIO);
@@ -80,7 +86,7 @@ async function handle(request, env) {
   return new Response(body, {
     headers: {
       'content-type': FORMATS[fmt],
-      'cache-control': 'public, max-age=86400',
+      'cache-control': 'public, max-age=300',
       'access-control-allow-origin': '*',
     },
   });
@@ -125,10 +131,8 @@ async function fetchBytes(env, url, p) {
   return new Uint8Array(await res.arrayBuffer());
 }
 
-const MIME = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', webp: 'image/webp', svg: 'image/svg+xml', avif: 'image/avif' };
-const mimeOf = (f) => MIME[f.split('.').pop().toLowerCase()] || 'application/octet-stream';
 
-const inBox = (box, r, c) => box && r >= box.o && r < box.o + box.k && c >= box.o && c < box.o + box.k;
+const LOGO_PAD = 0; // logo fills its box (add a border in the image itself if wanted)
 
 // ---------- SVG ----------
 function renderSvg(qr, n, fg, bg, box, logoSvg) {
@@ -136,16 +140,16 @@ function renderSvg(qr, n, fg, bg, box, logoSvg) {
   let d = '';
   for (let r = 0; r < n; r++) {
     for (let c = 0; c < n; c++) {
-      if (!qr.isDark(r, c) || inBox(box, r, c)) continue;
+      if (!qr.isDark(r, c)) continue;
       let w = 1; // merge horizontal runs
-      while (c + w < n && qr.isDark(r, c + w) && !inBox(box, r, c + w)) w++;
+      while (c + w < n && qr.isDark(r, c + w)) w++;
       d += `M${c + QUIET} ${r + QUIET}h${w}v1h-${w}z`;
       c += w - 1;
     }
   }
   let logo = '';
   if (box) {
-    const pad = 0.6; // breathing room inside the cleared box, in modules
+    const pad = LOGO_PAD;
     const x = box.o + QUIET + pad, s = box.k - pad * 2;
     const b64 = btoa(Array.from(logoSvg.bytes, (b) => String.fromCharCode(b)).join(''));
     logo = `<image x="${x}" y="${x}" width="${s}" height="${s}" preserveAspectRatio="xMidYMid meet" href="data:${logoSvg.mime};base64,${b64}"/>`;
@@ -163,13 +167,13 @@ function rasterise(qr, n, s, fg, bg, box, logo) {
     const r = Math.floor(y / s) - QUIET;
     for (let x = 0; x < W; x++) {
       const c = Math.floor(x / s) - QUIET;
-      const dark = r >= 0 && c >= 0 && r < n && c < n && qr.isDark(r, c) && !inBox(box, r, c);
+      const dark = r >= 0 && c >= 0 && r < n && c < n && qr.isDark(r, c);
       const col = dark ? fg : bg, i = (y * W + x) * 4;
       data[i] = col[0]; data[i + 1] = col[1]; data[i + 2] = col[2]; data[i + 3] = 255;
     }
   }
   if (box && logo) {
-    const pad = Math.round(s * 0.6);
+    const pad = Math.round(s * LOGO_PAD);
     const bx = (box.o + QUIET) * s + pad, bs = box.k * s - pad * 2;
     const f = Math.min(bs / logo.width, bs / logo.height);
     const lw = Math.max(1, Math.round(logo.width * f)), lh = Math.max(1, Math.round(logo.height * f));

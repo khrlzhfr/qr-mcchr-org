@@ -22,6 +22,17 @@
         <div class="invalid-feedback">Enter some content.</div>
       </div>
 
+      <div class="mb-3">
+        <span class="form-label d-block">Encoding in the URL</span>
+        <div class="btn-group w-100" role="group" aria-label="Encoding in the URL">
+          <input type="radio" class="btn-check" name="enc" id="enc-b64" value="b64" checked>
+          <label class="btn btn-outline-primary" for="enc-b64">Base64</label>
+          <input type="radio" class="btn-check" name="enc" id="enc-plain" value="plain">
+          <label class="btn btn-outline-primary" for="enc-plain">Plain text</label>
+        </div>
+        <div class="form-text">Same QR code either way. Plain text keeps the URL readable; base64 keeps it short and tidy.</div>
+      </div>
+
       <div class="row g-3 mb-4">
         <div class="col-12">
           <label for="format" class="form-label">Format</label>
@@ -57,14 +68,14 @@
           <div id="ec-help" class="form-text">Higher survives damage or a logo added later, but makes a denser code.</div>
         </div>
         <div class="col-sm-6">
-          <label for="size" class="form-label">Image size</label>
+          <label for="size" class="form-label">Square size</label>
           <select id="size" class="form-select" aria-describedby="size-help">
-            <option value="5">Small (5 px per square)</option>
-            <option value="10" selected>Medium (10 px per square)</option>
-            <option value="20">Large (20 px per square)</option>
-            <option value="40">Print (40 px per square)</option>
+            <option value="5">5 px (small)</option>
+            <option value="10" selected>10 px (medium)</option>
+            <option value="20">20 px (large)</option>
+            <option value="40">40 px (print)</option>
           </select>
-          <div id="size-help" class="form-text">PNG, JPG and GIF only. SVG scales to any size.</div>
+          <div id="size-help" class="form-text">Pixels per square of the code. Final image = squares across × this. PNG, JPG and GIF only; SVG scales to any size.</div>
         </div>
       </div>
 
@@ -119,8 +130,11 @@
       if (!content.trim() || document.querySelector('.is-invalid')) return;
 
       const fmt = $('format').value;
-      const size = fmt === 'svg' || $('size').value === '10' ? '' : `?size=${$('size').value}`;
-      const path = `/${b64url(content)}/${fmt}/${$('fg').value.slice(1)}/${$('bg').value.slice(1)}/${$('ec').value}${size}`;
+      const size = fmt === 'svg' || $('size').value === '10' ? '' : `?square=${$('size').value}`;
+      // Plain text: "~" marker + percent-encoding (a leading "~" in the content becomes "~~", which the server reads back as "~")
+      const plain = document.querySelector('input[name="enc"]:checked').value === 'plain';
+      const encoded = plain ? '~' + encodeURIComponent(content) : b64url(content);
+      const path = `/${encoded}/${$('fg').value.slice(1)}/${$('bg').value.slice(1)}/${$('ec').value}.${fmt}${size}`;
       const full = location.origin + path;
 
       $('preview').src = path;

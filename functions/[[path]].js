@@ -1,16 +1,28 @@
 // QR code generator — Cloudflare Pages Function (handles every path except those excluded in public/_routes.json)
-// URL: /<base64url content | ~plain text>/<svg|png|jpg|gif>/<fg hex>/<bg hex>/<error correction: L|M|Q|H>
-// Defaults: svg, 000000, FFFFFF, M.  Optional query: ?size=<pixels per module, 1-50, default 10>
+// URL: /<base64url content | ~plain text>/<fg hex>/<bg hex>/<error correction: L|M|Q|H>.<svg|png|jpg|gif>
+// The file extension on the last part is required; fg, bg and error correction are optional
+// (defaults 000000, FFFFFF, M), e.g. /<content>.svg or /<content>/1a237e.png
+// Optional query: ?square=<pixels per square (module) for png/jpg/gif, 1-50, default 10>
 import qrcode from 'qrcode-generator';
 import jpeg from 'jpeg-js';
 
 const FORMATS = { svg: 'image/svg+xml', png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif' };
 const QUIET = 0; // no margin around the code (add your own if needed)
 
+// HEAD requests (used by link checkers and previews) get the same headers as GET
+export const onRequestHead = (ctx) => onRequestGet(ctx);
+
 export async function onRequestGet({ request, env }) {
   const url = new URL(request.url);
   const parts = url.pathname.split('/').filter(Boolean);
   if (parts.length === 0) return env.ASSETS.fetch(request); // home page
+
+  // 0. File extension on the last part sets the format
+  const m = parts[parts.length - 1].match(/^(.*)\.(svg|png|jpe?g|gif)$/i);
+  if (!m) return bad('The URL must end with .svg, .png, .jpg or .gif');
+  parts[parts.length - 1] = m[1];
+  const fmt = m[2].toLowerCase();
+  if (parts.length > 4) return bad('Too many parts. Use /<content>/<fg>/<bg>/<L|M|Q|H>.<svg|png|jpg|gif>');
 
   // 1. Content: "~" + plain text (URL-encoded), otherwise base64/base64url.
   //    Only the first "~" is the marker, so "~~abc" means the text "~abc".
@@ -23,15 +35,12 @@ export async function onRequestGet({ request, env }) {
   if (!text) return bad('Content is empty.');
 
   // 2. Options
-  const fmt = (parts[1] || 'svg').toLowerCase();
-  if (!FORMATS[fmt]) return bad('Format must be svg, png, jpg or gif.');
-  const fg = parseHex(parts[2] || '000000');
-  const bg = parseHex(parts[3] || 'FFFFFF');
+  const fg = parseHex(parts[1] || '000000');
+  const bg = parseHex(parts[2] || 'FFFFFF');
   if (!fg || !bg) return bad('Colours must be hex, e.g. 000000 or F0F.');
-  const ec = (parts[4] || 'M').toUpperCase();
+  const ec = (parts[3] || 'M').toUpperCase();
   if (!['L', 'M', 'Q', 'H'].includes(ec)) return bad('Error correction must be L, M, Q or H.');
-  if (parts.length > 5) return bad('Too many parts. Use /<content>/<format>/<fg>/<bg>/<L|M|Q|H>.');
-  const scale = clamp(parseInt(url.searchParams.get('size') || '10', 10) || 10, 1, 50);
+  const scale = clamp(parseInt(url.searchParams.get('square') || '10', 10) || 10, 1, 50);
 
   // 3. QR matrix
   let qr;
@@ -55,14 +64,15 @@ export async function onRequestGet({ request, env }) {
   return new Response(body, {
     headers: {
       'content-type': FORMATS[fmt],
-      'cache-control': 'public, max-age=300',
+      // Same URL always gives the same image, so browsers can keep it for a year without re-checking
+      'cache-control': 'public, max-age=31536000, immutable',
       'access-control-allow-origin': '*',
     },
   });
 }
 
 // ---------- helpers ----------
-const bad = (msg) => new Response(msg + '\n', { status: 400, headers: { 'content-type': 'text/plain' } });
+const bad = (msg) => new Response(msg + '\n', { status: 400, headers: { 'content-type': 'text/plain', 'cache-control': 'no-store' } });
 const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
 
 // The QR library writes each char code as one byte, so content is passed as a "binary string"

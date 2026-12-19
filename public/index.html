@@ -10,7 +10,7 @@
   <!-- Same Adobe Fonts kit as mcchr.org: noto-serif-condensed, pt-sans-pro, pt-sans-pro-condensed -->
   <link rel="stylesheet" href="https://use.typekit.net/nlq3bqu.css">
   <style>
-    /* Matches mcchr.org: 18px base, spacing in steps of 4.5px (0.25rem), square corners, #121212 on white */
+    /* Matches mcchr.org/pledge: 18px base, spacing in steps of 4.5px (0.25rem), square corners, #121212 on white */
     :root {
       font-size: 18px;
       --ink: #121212;
@@ -42,15 +42,17 @@
     }
     *, *::before, *::after { border-radius: 0 !important; }
 
-    .page { max-width: 42rem; padding: 0 1.5rem 3rem; margin: 0 auto; }
-    .site-header { display: flex; align-items: center; height: 6rem; border-bottom: 1px solid var(--ink-2); }
+    .page { max-width: calc(25rem + 2rem); padding: 0 1rem 3rem; margin: 0 auto; }
+    .site-header { display: flex; align-items: center; justify-content: center; height: 6rem; border-bottom: 1px solid var(--ink-2); }
     .site-header img { height: 40px; width: auto; display: block; }
-    h1 { font-family: var(--serif); font-weight: 400; font-size: clamp(2.5rem, 9vw, 4rem); line-height: 1.125; margin: 1.5rem 0; }
-    .block { border-top: 13px solid var(--ink-2); padding-top: .75rem; margin-bottom: 3rem; }
-    h2 { font-family: var(--condensed); font-weight: 700; font-size: 2rem; line-height: 1; text-transform: uppercase; margin: 0 0 1.5rem; }
+    h1 { font-family: var(--condensed); font-weight: 700; font-size: 2rem; line-height: 1; text-transform: uppercase; margin: 2rem 0; }
+    #result { margin-top: 2rem; }
+    .assist { border-top: 13px solid var(--ink-2); margin: 2rem 0 0; padding-top: .75rem; }
+    .assist a { color: var(--ink); text-decoration: underline; }
 
-    .form-label { font-family: var(--sans); font-size: .75rem; line-height: 1.5; text-transform: uppercase; color: var(--muted); margin-bottom: .25rem; }
-    .form-text, .invalid-feedback { font-family: var(--sans); font-size: .875rem; line-height: 1.5; margin-top: .25rem; }
+    .form-label { font-family: var(--sans); font-size: .75rem; line-height: 1.5; letter-spacing: .4px; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+    .form-text, .invalid-feedback { font-family: var(--serif); font-size: .8rem; line-height: 1.1; margin-top: .5rem; }
+    .form-text { color: var(--muted); }
     .form-control, .form-select { font-family: var(--sans); font-size: 1rem; line-height: 40px; padding: 0 9px; border: 1px solid var(--ink); color: var(--ink); background-color: #fff; }
     .form-select { padding-right: 2.25rem; }
     textarea.form-control { line-height: 1.5; padding: 9px; }
@@ -72,7 +74,7 @@
       --bs-btn-hover-color: #fff; --bs-btn-hover-bg: var(--ink);
       --bs-btn-active-color: #fff; --bs-btn-active-bg: var(--ink);
     }
-    #preview { max-width: 100%; width: 320px; image-rendering: pixelated; border: 1px solid var(--ink); }
+    #preview { display: block; width: 100%; height: auto; image-rendering: pixelated; border: 1px solid var(--ink); }
   </style>
 </head>
 <body>
@@ -81,10 +83,9 @@
     <a href="https://mcchr.org/"><img src="https://mcchr.org/files/uploads/2024/09/logomark.svg" alt="MCCHR"></a>
   </header>
   <main>
-    <h1>QR code <em>generator</em></h1>
+    <h1>QR code generator</h1>
 
-    <form id="qr-form" class="block" novalidate>
-      <h2>Make a code</h2>
+    <form id="qr-form" novalidate>
       <div class="mb-3">
         <label for="content" class="form-label">Content</label>
         <textarea id="content" class="form-control" rows="3" required placeholder="https://example.org"></textarea>
@@ -102,7 +103,7 @@
         <div class="form-text">Same QR code either way. Plain text keeps the URL readable; base64 keeps it short and tidy.</div>
       </div>
 
-      <div class="row g-3 mb-4">
+      <div class="row g-3 mb-3">
         <div class="col-12">
           <label for="format" class="form-label">Format</label>
           <select id="format" class="form-select">
@@ -126,7 +127,7 @@
             <input type="text" id="bg-hex" class="form-control font-monospace" value="FFFFFF" maxlength="7" aria-label="Background hex">
           </div>
         </div>
-        <div class="col-sm-6">
+        <div class="col-12">
           <label for="ec" class="form-label">Error correction</label>
           <select id="ec" class="form-select" aria-describedby="ec-help">
             <option value="L">Low – 7% recoverable</option>
@@ -136,7 +137,7 @@
           </select>
           <div id="ec-help" class="form-text">Higher survives damage or a logo added later, but makes a denser code.</div>
         </div>
-        <div class="col-sm-6">
+        <div class="col-12">
           <label for="size" class="form-label">Square size</label>
           <select id="size" class="form-select" aria-describedby="size-help">
             <option value="5">5 px (small)</option>
@@ -148,21 +149,22 @@
         </div>
       </div>
 
-      <button type="submit" class="btn btn-primary">Generate</button>
+      <button type="submit" class="btn btn-primary w-100">Generate</button>
     </form>
 
-    <div id="result" class="block d-none">
-      <h2>Your code</h2>
+    <div id="result" class="d-none">
       <div class="mb-3"><img id="preview" alt="Generated QR code"></div>
       <div class="input-group mb-3">
         <input id="url" type="text" class="form-control font-monospace small" readonly aria-label="QR code URL">
         <button id="copy" class="btn btn-outline-secondary" type="button">Copy</button>
       </div>
       <div class="d-flex gap-2">
-        <a id="open" class="btn btn-outline-primary" target="_blank" rel="noopener">Open</a>
-        <a id="download" class="btn btn-primary">Download</a>
+        <a id="open" class="btn btn-outline-primary w-50" target="_blank" rel="noopener">Open</a>
+        <a id="download" class="btn btn-primary w-50">Download</a>
       </div>
     </div>
+
+    <p class="assist">For assistance, email <a href="mailto:pusatrakyat@mcchr.org">pusatrakyat@mcchr.org</a> or WhatsApp <a href="https://wa.me/60327744980">+60 3-2774 4980</a>.</p>
   </main>
   </div>
 

@@ -46,7 +46,8 @@ If you'll add a logo yourself afterwards (e.g. in Canva), use Q or H and keep th
     wrangler.toml            Pages settings (output folder, compatibility flags)
     functions/[[path]].js    makes the QR codes
     public/_routes.json      tells Pages which paths are plain files vs. QR codes
-    public/index.html        homepage form
+    public/index.html        homepage form (styled to match mcchr.org)
+    public/robots.txt        tells all search engines not to crawl the site
 
 ## Cloudflare Pages settings
 

@@ -4,18 +4,87 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>QR code generator</title>
+  <meta name="robots" content="noindex, nofollow">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.9/dist/css/bootstrap.min.css"
         integrity="sha384-yEPZ7jP9S0QKiUQ0m3jjsO4ProIW7wvR9gXkI7JOGa2XVsw53Yke2bsdkBbjmmiX" crossorigin="anonymous">
+  <!-- Same Adobe Fonts kit as mcchr.org: noto-serif-condensed, pt-sans-pro, pt-sans-pro-condensed -->
+  <link rel="stylesheet" href="https://use.typekit.net/nlq3bqu.css">
   <style>
-    .form-control-color { width: 3.5rem; }
-    #preview { max-width: 100%; width: 320px; image-rendering: pixelated; }
+    /* Matches mcchr.org: 18px base, spacing in steps of 4.5px (0.25rem), square corners, #121212 on white */
+    :root {
+      font-size: 18px;
+      --ink: #121212;
+      --ink-2: #212121;
+      --muted: rgba(18, 18, 18, .67);
+      --serif: "noto-serif-condensed", Georgia, "Times New Roman", serif;
+      --sans: "pt-sans-pro", "PT Sans", Arial, sans-serif;
+      --condensed: "pt-sans-pro-condensed", "PT Sans Narrow", "Arial Narrow", Arial, sans-serif;
+
+      --bs-body-font-family: var(--serif);
+      --bs-body-font-size: 1rem;
+      --bs-body-line-height: 1.5;
+      --bs-body-color: var(--ink);
+      --bs-body-bg: #fff;
+      --bs-border-color: var(--ink);
+      --bs-secondary-color: var(--muted);
+      --bs-primary: var(--ink);
+      --bs-primary-rgb: 18, 18, 18;
+      --bs-link-color-rgb: 18, 18, 18;
+      --bs-link-hover-color-rgb: 18, 18, 18;
+      --bs-border-radius: 0;
+      --bs-border-radius-sm: 0;
+      --bs-border-radius-lg: 0;
+      --bs-border-radius-xl: 0;
+      --bs-border-radius-xxl: 0;
+      --bs-border-radius-pill: 0;
+      --bs-form-invalid-color: #b3261e;
+      --bs-form-invalid-border-color: #b3261e;
+    }
+    *, *::before, *::after { border-radius: 0 !important; }
+
+    .page { max-width: 42rem; padding: 0 1.5rem 3rem; margin: 0 auto; }
+    .site-header { display: flex; align-items: center; height: 6rem; border-bottom: 1px solid var(--ink-2); }
+    .site-header img { height: 40px; width: auto; display: block; }
+    h1 { font-family: var(--serif); font-weight: 400; font-size: clamp(2.5rem, 9vw, 4rem); line-height: 1.125; margin: 1.5rem 0; }
+    .block { border-top: 13px solid var(--ink-2); padding-top: .75rem; margin-bottom: 3rem; }
+    h2 { font-family: var(--condensed); font-weight: 700; font-size: 2rem; line-height: 1; text-transform: uppercase; margin: 0 0 1.5rem; }
+
+    .form-label { font-family: var(--sans); font-size: .75rem; line-height: 1.5; text-transform: uppercase; color: var(--muted); margin-bottom: .25rem; }
+    .form-text, .invalid-feedback { font-family: var(--sans); font-size: .875rem; line-height: 1.5; margin-top: .25rem; }
+    .form-control, .form-select { font-family: var(--sans); font-size: 1rem; line-height: 40px; padding: 0 9px; border: 1px solid var(--ink); color: var(--ink); background-color: #fff; }
+    .form-select { padding-right: 2.25rem; }
+    textarea.form-control { line-height: 1.5; padding: 9px; }
+    .form-control:focus, .form-select:focus { border-color: var(--ink); box-shadow: 0 0 0 1px var(--ink); }
+    .form-control:disabled, .form-select:disabled { background-color: #f5f5f5; color: #787878; border-color: #dddedf; }
+    .form-control-color, .input-group > .form-control-color { flex: 0 0 3.5rem; width: 3.5rem; height: auto; padding: 4.5px; }
+    .font-monospace { font-size: .875rem; }
+
+    .btn {
+      font-family: var(--condensed); font-weight: 700; font-size: 1.5rem; line-height: 1.15; letter-spacing: .5px;
+      padding: .25rem .75rem; border: 1px solid var(--ink);
+      --bs-btn-color: #fff; --bs-btn-bg: var(--ink); --bs-btn-border-color: var(--ink);
+      --bs-btn-hover-color: var(--ink); --bs-btn-hover-bg: #fff; --bs-btn-hover-border-color: var(--ink);
+      --bs-btn-active-color: var(--ink); --bs-btn-active-bg: #fff; --bs-btn-active-border-color: var(--ink);
+      --bs-btn-focus-shadow-rgb: 18, 18, 18;
+    }
+    .btn-outline-primary, .btn-outline-secondary {
+      --bs-btn-color: var(--ink); --bs-btn-bg: #fff;
+      --bs-btn-hover-color: #fff; --bs-btn-hover-bg: var(--ink);
+      --bs-btn-active-color: #fff; --bs-btn-active-bg: var(--ink);
+    }
+    #preview { max-width: 100%; width: 320px; image-rendering: pixelated; border: 1px solid var(--ink); }
   </style>
 </head>
-<body class="bg-body-tertiary">
-  <main class="container py-5" style="max-width: 720px;">
-    <h1 class="h3 mb-4">QR code generator</h1>
+<body>
+  <div class="page">
+  <header class="site-header">
+    <a href="https://mcchr.org/"><img src="https://mcchr.org/files/uploads/2024/09/logomark.svg" alt="MCCHR"></a>
+  </header>
+  <main>
+    <h1>QR code <em>generator</em></h1>
 
-    <form id="qr-form" class="card card-body shadow-sm mb-4" novalidate>
+    <form id="qr-form" class="block" novalidate>
+      <h2>Make a code</h2>
       <div class="mb-3">
         <label for="content" class="form-label">Content</label>
         <textarea id="content" class="form-control" rows="3" required placeholder="https://example.org"></textarea>
@@ -82,18 +151,20 @@
       <button type="submit" class="btn btn-primary">Generate</button>
     </form>
 
-    <div id="result" class="card card-body shadow-sm text-center d-none">
-      <div class="mb-3"><img id="preview" alt="Generated QR code" class="border rounded"></div>
+    <div id="result" class="block d-none">
+      <h2>Your code</h2>
+      <div class="mb-3"><img id="preview" alt="Generated QR code"></div>
       <div class="input-group mb-3">
         <input id="url" type="text" class="form-control font-monospace small" readonly aria-label="QR code URL">
         <button id="copy" class="btn btn-outline-secondary" type="button">Copy</button>
       </div>
-      <div class="d-flex gap-2 justify-content-center">
+      <div class="d-flex gap-2">
         <a id="open" class="btn btn-outline-primary" target="_blank" rel="noopener">Open</a>
-        <a id="download" class="btn btn-success">Download</a>
+        <a id="download" class="btn btn-primary">Download</a>
       </div>
     </div>
   </main>
+  </div>
 
   <script>
     const $ = (id) => document.getElementById(id);
